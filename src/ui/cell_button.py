@@ -98,3 +98,18 @@ class CellButton(QPushButton):
                 color: white;
             }
         """)
+        
+    def set_destroyed(self):
+        """Mark cell as destroyed ship (black with boom)"""
+        self.setStyleSheet("""
+            QPushButton {
+                background-color: black;
+                border: 1px solid #696969;
+                min-width: 38px;
+                min-height: 38px;
+                font-size: 16px;
+                font-weight: bold;
+                color: white;
+            }
+        """)
+        self.setText("BOOM")

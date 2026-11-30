@@ -104,3 +104,185 @@ class SeaBattle(QMainWindow):
     def _on_orientation_changed(self, text):
         """Handle orientation change"""
         self.current_orientation = "horizontal" if text == "Горизонтально" else "vertical"
+    
+    def _new_game(self):
+        """Start a new game"""
+        # Reset boards
+        self.player_board.reset()
+        self.enemy_board.reset()
+        
+        # Reset game state
+        self.ship_placement_phase = True
+        self.player_turn = True
+        self.placed_ships = {1: 0, 2: 0, 3: 0, 4: 0}
+        self.selected_ship_size = 1  # Start with 1-deck ship
+        
+        # Reset UI
+        self.status_label.setText("Расставьте корабли: 1-палубный")
+        
+        # Clear board buttons
+        for row in range(10):
+            for col in range(10):
+                self.player_buttons[row][col].set_empty()
+                self.enemy_buttons[row][col].set_empty()
+                self.enemy_buttons[row][col].setEnabled(True)
+                
+        # Make enemy grid clickable again
+        for row in range(10):
+            for col in range(10):
+                self.enemy_buttons[row][col].setEnabled(True)
+
+    def _on_player_cell_clicked(self, row: int, col: int):
+        """Handle click on player's own board (for ship placement)"""
+        if not self.ship_placement_phase:
+            return
+            
+        # If we're placing ships and have selected a ship size
+        if self.selected_ship_size > 0:
+            # Create positions for the ship based on orientation
+            positions = []
+            if self.current_orientation == "horizontal":
+                # Check if ship fits horizontally
+                if col + self.selected_ship_size <= 10:
+                    for i in range(self.selected_ship_size):
+                        positions.append((row, col + i))
+            else:  # vertical
+                # Check if ship fits vertically
+                if row + self.selected_ship_size <= 10:
+                    for i in range(self.selected_ship_size):
+                        positions.append((row + i, col))
+            
+            # If we have valid positions, try to place the ship
+            if positions:
+                # Create a new ship with the given size
+                from src.engine.ship import Ship
+                ship = Ship(self.selected_ship_size)
+                
+                # Try to place the ship
+                success = self.player_board.place_ship(ship, positions)
+                if success:
+                    # Update UI to show placed ship
+                    for r, c in positions:
+                        self.player_buttons[r][c].set_placed_ship()
+                    
+                    # Update placed ships count
+                    self.placed_ships[self.selected_ship_size] += 1
+                    
+                    # Check if all ships of this size are placed
+                    if self.placed_ships[self.selected_ship_size] >= self.ship_types[self.ship_sizes.index(self.selected_ship_size)]:
+                        # Move to next ship size
+                        for size in sorted(self.ship_sizes):
+                            if self.placed_ships[size] < self.ship_types[self.ship_sizes.index(size)]:
+                                self.selected_ship_size = size
+                                self.status_label.setText(f"Расставьте корабли: {size}-палубный")
+                                return
+                    
+                    # Check if all ships are placed
+                    total_placed = sum(self.placed_ships.values())
+                    total_required = sum(self.ship_types)
+                    if total_placed >= total_required:
+                        self.ship_placement_phase = False
+                        self.status_label.setText("Битва начинается!")
+                        # Place enemy ships randomly
+                        self.enemy_board.place_ships_randomly()
+                        # Disable player grid and enable enemy grid for shooting
+                        for row in range(10):
+                            for col in range(10):
+                                self.player_buttons[row][col].setEnabled(False)
+                    else:
+                        # Continue placing ships of the same size or next size
+                        pass
+
+    def _on_enemy_cell_clicked(self, row: int, col: int):
+        """Handle click on enemy's board (for shooting)"""
+        if self.ship_placement_phase or not self.player_turn:
+            return
+            
+        # Check if this cell was already shot at
+        if self.enemy_board.is_shot_at(row, col):
+            return
+            
+        # Process the shot
+        hit, ship = self.enemy_board.shoot(row, col)
+        
+        # Update UI based on result
+        button = self.enemy_buttons[row][col]
+        if hit:
+            button.set_hit()
+        else:
+            button.set_miss()
+            
+        # Check if game is over (all enemy ships destroyed)
+        if self.enemy_board.all_ships_destroyed():
+            self.status_label.setText("Победа! Все корабли противника уничтожены!")
+            for row in range(10):
+                for col in range(10):
+                    self.enemy_buttons[row][col].setEnabled(False)
+            return
+            
+        # Check if ship was destroyed (all cells hit) 
+        if hit and ship is not None:
+            # If the ship is completely destroyed, mark all its cells
+            for r, c in ship.positions:
+                if self.enemy_board.is_shot_at(r, c):
+                    self.enemy_buttons[r][c].set_destroyed()
+        
+        # If we hit a ship, allow second shot
+        if hit and ship is not None and not ship.is_sunk:
+            # Player gets another turn - don't switch to enemy
+            self.status_label.setText("Вы попали! Сделайте еще один выстрел.")
+            return
+        
+        # Switch to enemy turn (simple AI)
+        self.player_turn = False
+        
+        # Add a small delay before enemy's turn to make it more visible
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(500, self._enemy_turn)  # 0.5 second delay
+    
+    def _enemy_turn(self):
+        """Handle enemy's turn (simple AI)"""
+        # Simple AI: shoot at random unshot cell
+        import random
+        
+        # Find all unshot cells
+        unshot_cells = []
+        for row in range(10):
+            for col in range(10):
+                if not self.player_board.is_shot_at(row, col):
+                    unshot_cells.append((row, col))
+                    
+        if unshot_cells:
+            # Choose random cell
+            row, col = random.choice(unshot_cells)
+            
+            # Process the shot
+            hit, ship = self.player_board.shoot(row, col)
+            
+            # Update UI based on result
+            button = self.player_buttons[row][col]
+            if hit:
+                button.set_hit()
+            else:
+                button.set_miss()
+                
+            # Check if player's ships are all destroyed
+            if self.player_board.all_ships_destroyed():
+                self.status_label.setText("Поражение! Все ваши корабли уничтожены!")
+                for row in range(10):
+                    for col in range(10):
+                        self.player_buttons[row][col].setEnabled(False)
+                return
+                
+            # Check if ship was destroyed (all cells hit) 
+            if hit and ship is not None:
+                # If the ship is completely destroyed, mark all its cells
+                for r, c in ship.positions:
+                    if self.player_board.is_shot_at(r, c):
+                        self.player_buttons[r][c].set_destroyed()
+            
+            # Switch back to player's turn
+            self.player_turn = True
+        else:
+            # No more cells to shoot at - this shouldn't happen in normal gameplay
+            self.player_turn = True
