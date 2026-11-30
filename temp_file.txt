@@ -1,0 +1,150 @@
+from PyQt6.QtWidgets import (QMainWindow, QApplication, QGridLayout, QWidget, 
+                             QVBoxLayout, QHBoxLayout, QLabel, QPushButton, 
+                             QMessageBox, QComboBox, QGroupBox)
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont
+
+from src.engine.board import Board
+from src.ui.cell_button import CellButton
+
+class SeaBattle(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Морской бой")
+        self.setFixedSize(800, 600)
+        
+        # Game state variables
+        self.player_board = Board()
+        self.enemy_board = Board()
+        self.current_orientation = "horizontal"  # or "vertical"
+        self.selected_ship_size = 0
+        self.ship_placement_phase = True  # True when placing ships, False during battle
+        self.player_turn = True  # True when it's player's turn
+        
+        # Ship types: 4 single-deck, 3 two-deck, 2 three-deck, 1 four-deck
+        self.ship_types = [4, 3, 2, 1]  # Number of ships for each size
+        self.ship_sizes = [1, 2, 3, 4]  # Ship sizes
+        self.placed_ships = {1: 0, 2: 0, 3: 0, 4: 0}  # Count of placed ships
+        
+        # UI elements
+        self.status_label = QLabel("Расставьте корабли")
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setFont(QFont("Arial", 14, QFont.Weight.Bold))
+        
+        self.orientation_combo = QComboBox()
+        self.orientation_combo.addItems(["Горизонтально", "Вертикально"])
+        self.orientation_combo.currentTextChanged.connect(self._on_orientation_changed)
+        
+        self.new_game_button = QPushButton("Новая игра")
+        self.new_game_button = QPushButton("Новая игра")
+        self.new_game_button.clicked.connect(self._new_game)
+        
+        # Add button for multiplayer mode
+        self.multiplayer_button = QPushButton("Играть с другом")
+        self.multiplayer_button.clicked.connect(self._start_multiplayer_mode)
+        self.new_game_button.clicked.connect(self._new_game)
+        
+        # Create boards
+        self.player_grid = QGridLayout()
+        self.enemy_grid = QGridLayout()
+        
+        # Create buttons for player and enemy grids
+        self.player_buttons = [[None for _ in range(10)] for _ in range(10)]
+        self.enemy_buttons = [[None for _ in range(10)] for _ in range(10)]
+        
+        # Initialize the UI
+        self._setup_ui()
+        
+        # Start a new game
+        self._new_game()
+    def _start_multiplayer_mode(self):
+        """Start multiplayer mode"""
+        # Reset game state for multiplayer
+        self.multiplayer_mode = True
+        self.player1_ships_placed = False
+        self.player2_ships_placed = False
+        self.current_player = 1
+        
+        # Reset boards
+        self.player_board.reset()
+        self.enemy_board.reset()
+        
+        # Reset game state
+        self.ship_placement_phase = True
+        self.player_turn = True
+        self.placed_ships = {1: 0, 2: 0, 3: 0, 4: 0}
+        self.selected_ship_size = 1
+        
+        # Reset UI
+        self.status_label.setText("Игрок 1: Расставьте корабли")
+        
+        # Clear board buttons
+        for row in range(10):
+            for col in range(10):
+                self.player_buttons[row][col].set_empty()
+                self.enemy_buttons[row][col].set_empty()
+                self.enemy_buttons[row][col].setEnabled(True)
+                
+        # Make enemy grid clickable again
+        for row in range(10):
+            for col in range(10):
+                self.enemy_buttons[row][col].setEnabled(True)
+        # Add ship selection buttons
+        self._add_ship_selection()
+        
+        # Select the first ship type to place
+        self.selected_ship_size = 1
+        self.status_label.setText("Расставьте корабли")
+        
+        # Multiplayer mode variables
+        self.multiplayer_mode = False
+        self.player1_ships_placed = False
+        self.player2_ships_placed = False
+        self.current_player = 1  # 1 for player 1, 2 for player 2
+        
+        # Add ship selection buttons
+        self._add_ship_selection()
+        
+        # Select the first ship type to place
+        self.selected_ship_size = 1
+        self.status_label.setText("Расставьте корабли: 1-палубный")
+    
+    def _add_ship_selection(self):
+        """Add ship selection buttons for placing ships"""
+        # Add ship selection buttons to the UI
+        # This would normally be part of the status layout, but for now we'll add them as part of the interface
+        pass
+    
+    def _select_ship(self, size: int):
+        """Select a ship size to place"""
+        if self.ship_placement_phase:
+            self.selected_ship_size = size
+            self.status_label.setText(f"Расставьте корабли: {size}-палубный")
+    
+    def _setup_ui(self):
+        """Setup the user interface"""
+        central_widget = QWidget()
+        self.setCentralWidget(central_widget)
+        
+        # Status and controls
+        status_layout = QHBoxLayout()
+        status_layout.addWidget(self.status_label)
+        status_layout.addWidget(self.orientation_combo)
+        status_layout.addWidget(self.new_game_button)
+        status_layout.addWidget(self.multiplayer_button)
+        main_layout.addLayout(status_layout)
+        main_layout = QVBoxLayout(central_widget)
+        
+        # Status and controls
+        status_layout = QHBoxLayout()
+        status_layout.addWidget(self.status_label)
+        status_layout.addWidget(self.orientation_combo)
+        status_layout.addWidget(self.new_game_button)
+        main_layout.addLayout(status_layout)
+        
+        # Create board group boxes
+        player_group = QGroupBox("Ваше поле")
+        enemy_group = QGroupBox("Поле противника")
+        
+        player_layout = QVBoxLayout(player_group)
+        enemy_layout = QVBoxLayout(enemy_group)
