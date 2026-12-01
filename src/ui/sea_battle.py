@@ -222,11 +222,14 @@ class SeaBattle(QMainWindow):
             return
             
         # Check if ship was destroyed (all cells hit) 
-        if hit and ship is not None:
+        if hit and ship is not None and ship.is_sunk:
             # If the ship is completely destroyed, mark all its cells
             for r, c in ship.positions:
                 if self.enemy_board.is_shot_at(r, c):
                     self.enemy_buttons[r][c].set_destroyed()
+            
+            # Mark adjacent cells around the destroyed ship in red
+            self._mark_adjacent_cells_red(ship.positions, is_player_ship=False)
         
         # If we hit a ship, allow second shot
         if hit and ship is not None and not ship.is_sunk:
@@ -276,14 +279,70 @@ class SeaBattle(QMainWindow):
                 return
                 
             # Check if ship was destroyed (all cells hit) 
-            if hit and ship is not None:
+            if hit and ship is not None and ship.is_sunk:
                 # If the ship is completely destroyed, mark all its cells
                 for r, c in ship.positions:
                     if self.player_board.is_shot_at(r, c):
                         self.player_buttons[r][c].set_destroyed()
+                
+                # Mark adjacent cells around the destroyed ship in red
+                self._mark_adjacent_cells_red(ship.positions, is_player_ship=True)
             
             # Switch back to player's turn
             self.player_turn = True
         else:
             # No more cells to shoot at - this shouldn't happen in normal gameplay
             self.player_turn = True
+    
+    def _mark_adjacent_cells_red(self, ship_positions, is_player_ship=False):
+        """Mark all adjacent cells around the destroyed ship in orange color"""
+        # Get all positions that are adjacent to the ship (including diagonals)
+        adjacent_positions = set()
+        
+        for row, col in ship_positions:
+            # Check all 8 surrounding cells
+            for dr in [-1, 0, 1]:
+                for dc in [-1, 0, 1]:
+                    if dr == 0 and dc == 0:
+                        continue  # Skip the ship's own position
+                    
+                    adj_row, adj_col = row + dr, col + dc
+                    
+                    # Check if adjacent cell is within board boundaries
+                    if 0 <= adj_row < 10 and 0 <= adj_col < 10:
+                        adjacent_positions.add((adj_row, adj_col))
+        
+        # Mark all adjacent cells as orange (with boom symbol)
+        for row, col in adjacent_positions:
+            if is_player_ship:
+                # For player's ship - mark on player's board
+                if not self.player_board.is_shot_at(row, col):  # Only mark unshot cells
+                    button = self.player_buttons[row][col]
+                    button.setStyleSheet("""
+                        QPushButton {
+                            background-color: orange;
+                            border: 1px solid #696969;
+                            min-width: 38px;
+                            min-height: 38px;
+                            font-size: 16px;
+                            font-weight: bold;
+                            color: white;
+                        }
+                    """)
+                    button.setText("BOOM")
+            else:
+                # For enemy's ship - mark on enemy's board
+                if not self.enemy_board.is_shot_at(row, col):  # Only mark unshot cells
+                    button = self.enemy_buttons[row][col]
+                    button.setStyleSheet("""
+                        QPushButton {
+                            background-color: orange;
+                            border: 1px solid #696969;
+                            min-width: 38px;
+                            min-height: 38px;
+                            font-size: 16px;
+                            font-weight: bold;
+                            color: white;
+                        }
+                    """)
+                    button.setText("BOOM")
