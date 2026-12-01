@@ -32,6 +32,13 @@ class SeaBattle(QMainWindow):
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label.setFont(QFont("Arial", 14, QFont.Weight.Bold))
 
+        self.ship_size_combo = QComboBox()
+        self.ship_size_combo.addItems(["1-палубный", "2-палубный", "3-палубный", "4-палубный"])
+        self.ship_size_combo.currentTextChanged.connect(self._on_ship_size_changed)
+        
+        self.orientation_combo = QComboBox()
+        self.orientation_combo.addItems(["Горизонтально", "Вертикально"])
+        self.orientation_combo.currentTextChanged.connect(self._on_orientation_changed)
         self.orientation_combo = QComboBox()
         self.orientation_combo.addItems(["Горизонтально", "Вертикально"])
         self.orientation_combo.currentTextChanged.connect(self._on_orientation_changed)
@@ -61,6 +68,7 @@ class SeaBattle(QMainWindow):
         # Status and controls
         status_layout = QHBoxLayout()
         status_layout.addWidget(self.status_label)
+        status_layout.addWidget(self.ship_size_combo)
         status_layout.addWidget(self.orientation_combo)
         status_layout.addWidget(self.new_game_button)
         main_layout.addLayout(status_layout)
@@ -104,6 +112,13 @@ class SeaBattle(QMainWindow):
     def _on_orientation_changed(self, text):
         """Handle orientation change"""
         self.current_orientation = "horizontal" if text == "Горизонтально" else "vertical"
+    
+    def _on_ship_size_changed(self, text):
+        """Handle ship size change"""
+        size_map = {"1-палубный": 1, "2-палубный": 2, "3-палубный": 3, "4-палубный": 4}
+        self.selected_ship_size = size_map.get(text, 1)
+        if self.ship_placement_phase:
+            self.status_label.setText(f"Расставьте корабли: {self.selected_ship_size}-палубный")
     
     def _new_game(self):
         """Start a new game"""
