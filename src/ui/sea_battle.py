@@ -142,15 +142,13 @@ class SeaBattle(QMainWindow):
             # Create positions for the ship based on orientation
             positions = []
             if self.current_orientation == "horizontal":
-                # Check if ship fits horizontally
-                if col + self.selected_ship_size <= 10:
-                    for i in range(self.selected_ship_size):
-                        positions.append((row, col + i))
+                # Check if ship fits horizontally (no need to check boundaries as we'll validate with board)
+                for i in range(self.selected_ship_size):
+                    positions.append((row, col + i))
             else:  # vertical
-                # Check if ship fits vertically
-                if row + self.selected_ship_size <= 10:
-                    for i in range(self.selected_ship_size):
-                        positions.append((row + i, col))
+                # Check if ship fits vertically (no need to check boundaries as we'll validate with board)
+                for i in range(self.selected_ship_size):
+                    positions.append((row + i, col))
             
             # If we have valid positions, try to place the ship
             if positions:
@@ -158,7 +156,7 @@ class SeaBattle(QMainWindow):
                 from src.engine.ship import Ship
                 ship = Ship(self.selected_ship_size)
                 
-                # Try to place the ship
+                # Try to place the ship - board will validate if positions are valid
                 success = self.player_board.place_ship(ship, positions)
                 if success:
                     # Update UI to show placed ship
@@ -192,6 +190,9 @@ class SeaBattle(QMainWindow):
                     else:
                         # Continue placing ships of the same size or next size
                         pass
+                else:
+                    # If ship placement failed, show error message
+                    self.status_label.setText("Невозможно разместить корабль здесь. Попробуйте другое место.")
 
     def _on_enemy_cell_clicked(self, row: int, col: int):
         """Handle click on enemy's board (for shooting)"""
